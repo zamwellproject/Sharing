@@ -42,6 +42,8 @@
       const event=snap.val();
       if(!event || seenCelebrations.has(snap.key)) return;
       seenCelebrations.add(snap.key);
+      // Perangkat penerima sudah menampilkan efek lokal; jangan tampilkan dua kali.
+      if(user && event.from === user.uid) return;
       if(seenCelebrations.size>120) seenCelebrations.clear();
       const age=Date.now()-Number(event.createdAt||0);
       if(age<0 || age>20000) return; // Abaikan event lama saat perangkat baru bergabung.
