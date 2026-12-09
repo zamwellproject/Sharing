@@ -92,7 +92,7 @@
     .sw-celebrate-ray { position:absolute; left:50%; top:50%; width:3px; height:72px; border-radius:4px; background:linear-gradient(to top,transparent,var(--sw-color),white); transform-origin:50% 100%; animation:sw-ray 1s ease-out both; }
     .sw-celebrate-orbit { position:absolute; left:50%; top:50%; width:9px; height:9px; border-radius:50%; background:var(--sw-color); box-shadow:0 0 13px var(--sw-glow); animation:sw-orbit 1.35s cubic-bezier(.16,.8,.3,1) both; }
     .sw-celebrate-spark { position:absolute; left:50%; top:50%; width:8px; height:8px; background:white; border-radius:2px; box-shadow:0 0 14px var(--sw-color); animation:sw-sparkle 1s ease-out var(--delay) both; }
-    @media (prefers-reduced-motion: reduce) { #sw-celebration-card,.sw-celebrate-ring,.sw-celebrate-ray,.sw-celebrate-orbit,.sw-celebrate-spark { animation:none; } #sw-celebration-card { opacity:0; } }
+    @media (prefers-reduced-motion: reduce) { #sw-celebration-card,.sw-celebrate-ring,.sw-celebrate-ray,.sw-celebrate-orbit,.sw-celebrate-spark { animation:none !important; } #sw-celebration-card { opacity:1 !important; transform:none !important; } .sw-celebrate-ring { opacity:.85; transform:scale(1.8); } .sw-celebrate-ray,.sw-celebrate-orbit,.sw-celebrate-spark { display:none; } }
 
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -1601,12 +1601,12 @@
       };
 
       state.receivedFiles.unshift(record);
-      // Publikasikan satu event setelah ukuran byte tervalidasi; kedua perangkat mendengarkan event yang sama.
+      // Tampilkan langsung di perangkat penerima agar tidak bergantung pada latensi/koneksi Firebase.
+      showEpicCelebration({ name: record.name, category: record.category });
+      // Sinkronkan efek ke perangkat pengirim secara terpisah.
       if (window.ShareWebFirebase?.publishCelebration) {
         window.ShareWebFirebase.publishCelebration({ name: record.name, category: record.category, size: record.size })
-          .catch(error => { console.warn('Celebration sync failed:', error); showEpicCelebration({ name: record.name, category: record.category }); });
-      } else {
-        showEpicCelebration({ name: record.name, category: record.category });
+          .catch(error => console.warn('Celebration sync failed:', error));
       }
       state.incomingMeta = null;
       state.incomingBuffers = [];
