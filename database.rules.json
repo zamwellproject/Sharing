@@ -32,6 +32,12 @@
         },
         "answer": {
           ".write": "auth != null && root.child('rooms').child($room).child('guestUid').val() === auth.uid"
+        },
+        "celebrations": {
+          "$event": {
+            ".write": "auth != null && (root.child('rooms').child($room).child('hostUid').val() === auth.uid || root.child('rooms').child($room).child('guestUid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['name','category','from','createdAt']) && newData.child('name').isString() && newData.child('name').val().length <= 180 && newData.child('category').isString() && newData.child('from').val() === auth.uid"
+          }
         }
       }
     }
