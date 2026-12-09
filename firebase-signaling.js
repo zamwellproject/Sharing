@@ -57,6 +57,7 @@
     await activeRoomRef.child('celebrations').child(id).set({
       name:String(payload.name||'File diterima').slice(0,180),
       category:['image','video','audio','doc','other'].includes(payload.category)?payload.category:'other',
+      status:payload.status==='error'?'error':'success',
       size:Number(payload.size)||0,
       from:user.uid,
       createdAt:firebase.database.ServerValue.TIMESTAMP
