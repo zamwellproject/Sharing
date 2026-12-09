@@ -1407,7 +1407,7 @@
       showEpicCelebration({status:success ? 'success' : 'error'});
     }
     window.showEpicCelebration = showEpicCelebration;
-    document.addEventListener('shareweb:celebration', event => showTransferStatus(true));
+    document.addEventListener('shareweb:celebration', event => showTransferStatus(event.detail?.status !== 'error'));
 
     function removeQueueItem(id) {
       const idx = state.fileQueue.findIndex(i => i.id === id);
@@ -1646,8 +1646,11 @@
     function finalizeReceivedFile() {
       const meta = state.incomingMeta;
       if (!meta || state.incomingBytes !== meta.size) {
+        const failedMeta = meta;
         state.incomingMeta = null; state.incomingBuffers = []; state.incomingBytes = 0;
         document.getElementById('active-transfer-card').classList.add('hidden');
+        showTransferStatus(false);
+        if (window.ShareWebFirebase?.publishCelebration) window.ShareWebFirebase.publishCelebration({ name: failedMeta?.name || 'File', status: 'error' }).catch(() => {});
         showToast('File tidak lengkap. Silakan kirim ulang.', 'error');
         return;
       }
