@@ -4,6 +4,8 @@
   'use strict';
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let app=null, auth=null, db=null, user=null, activeRoomRef=null, activeRoomCode='', answerListener=null;
+  let celebrationListener=null;
+  const seenCelebrations=new Set();
   const $ = id => document.getElementById(id);
   const say = (message, kind='info') => {
     if ($('sw-cloud-message')) $('sw-cloud-message').textContent=message;
@@ -33,6 +35,32 @@
     if (!auth.currentUser) await auth.signInAnonymously();
     user=auth.currentUser;
   }
+  function bindCelebrations(ref) {
+    if (activeRoomRef && celebrationListener) activeRoomRef.child('celebrations').off('child_added', celebrationListener);
+    activeRoomRef=ref;
+    celebrationListener=snap=>{
+      const event=snap.val();
+      if(!event || seenCelebrations.has(snap.key)) return;
+      seenCelebrations.add(snap.key);
+      if(seenCelebrations.size>120) seenCelebrations.clear();
+      const age=Date.now()-Number(event.createdAt||0);
+      if(age<0 || age>20000) return; // Abaikan event lama saat perangkat baru bergabung.
+      window.dispatchEvent(new CustomEvent('shareweb:celebration',{detail:event}));
+    };
+    ref.child('celebrations').on('child_added',celebrationListener);
+  }
+  async function publishCelebration(payload) {
+    if(!activeRoomRef || !user) throw new Error('Ruang Firebase belum aktif.');
+    const id='evt_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
+    await activeRoomRef.child('celebrations').child(id).set({
+      name:String(payload.name||'File diterima').slice(0,180),
+      category:['image','video','audio','doc','other'].includes(payload.category)?payload.category:'other',
+      size:Number(payload.size)||0,
+      from:user.uid,
+      createdAt:firebase.database.ServerValue.TIMESTAMP
+    });
+    return id;
+  }
   function resetPeer() {
     if(state.dataChannel){try{state.dataChannel.close();}catch(_){} state.dataChannel=null;}
     if(state.pc){try{state.pc.close();}catch(_){} state.pc=null;}
@@ -43,7 +71,7 @@
       const channel=state.pc.createDataChannel('shareweb-fast',{ordered:true});
       setupWebRTCDataChannel(channel); state.activePeerName='Perangkat Penerima';
       const code=makeCode(), ref=db.ref('rooms/'+code);
-      activeRoomRef=ref; activeRoomCode=code;
+      activeRoomCode=code; bindCelebrations(ref);
       await ref.child('hostUid').set(user.uid);
       await ref.child('hostName').set(state.localDevice.name);
       await ref.child('createdAt').set(firebase.database.ServerValue.TIMESTAMP);
@@ -83,7 +111,7 @@
       await ref.child('guestUid').set(user.uid);
       const host=(await ref.child('hostUid').once('value')).val();
       if(!host) throw new Error('Kode tidak ditemukan. Periksa kode pengirim.');
-      activeRoomRef=ref; activeRoomCode=code;
+      activeRoomCode=code; bindCelebrations(ref);
       await ref.child('guestName').set(state.localDevice.name);
       await ref.child('status').set('connecting');
       const snap=await ref.once('value'), room=snap.val()||{};
@@ -111,6 +139,7 @@
     if(typeof copyRawString==='function') await copyRawString(code,'Kode sambungan');
     else if(navigator.clipboard) await navigator.clipboard.writeText(code);
   }
+  window.ShareWebFirebase={publishCelebration};
   document.addEventListener('DOMContentLoaded',()=>{
     $('sw-create-room')?.addEventListener('click',createRoom);
     $('sw-join-room')?.addEventListener('click',joinRoom);
