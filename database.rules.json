@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && (data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid)",
+        ".write": "auth != null && data.child('hostUid').val() === auth.uid && !newData.exists()",
+        "hostUid": {
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+          ".validate": "newData.isString()"
+        },
+        "hostName": {
+          ".write": "auth != null && root.child('rooms').child($room).child('hostUid').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "createdAt": {
+          ".write": "auth != null && root.child('rooms').child($room).child('hostUid').val() === auth.uid"
+        },
+        "status": {
+          ".write": "auth != null && (root.child('rooms').child($room).child('hostUid').val() === auth.uid || root.child('rooms').child($room).child('guestUid').val() === auth.uid)",
+          ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'connecting' || newData.val() === 'connected')"
+        },
+        "offer": {
+          ".write": "auth != null && root.child('rooms').child($room).child('hostUid').val() === auth.uid"
+        },
+        "guestUid": {
+          ".write": "auth != null && root.child('rooms').child($room).child('hostUid').exists() && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+          ".validate": "newData.isString()"
+        },
+        "guestName": {
+          ".write": "auth != null && root.child('rooms').child($room).child('guestUid').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "answer": {
+          ".write": "auth != null && root.child('rooms').child($room).child('guestUid').val() === auth.uid"
+        }
+      }
+    }
+  }
+}

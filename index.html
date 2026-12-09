@@ -396,6 +396,34 @@
         </button>
       </div>
 
+
+      <!-- SHAREWEB CLOUD PAIRING (Firebase signaling + WebRTC) -->
+      <section class="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/50 to-slate-950 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-sm font-extrabold text-white">Koneksi Otomatis via Internet</p>
+            <p class="text-[11px] text-slate-400">Buat kode di perangkat pengirim, lalu masukkan di perangkat penerima.</p>
+          </div>
+          <span id="sw-cloud-status" class="text-[10px] rounded-full px-2 py-1 bg-slate-800 text-slate-300">Menyiapkan…</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="sw-create-room" type="button" class="rounded-xl bg-cyan-600 hover:bg-cyan-500 px-3 py-3 text-xs font-extrabold text-white">Buat Kode Sambungan</button>
+          <button id="sw-copy-room" type="button" disabled class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-3 text-xs font-bold text-cyan-200 disabled:opacity-40">Salin Kode</button>
+        </div>
+        <div id="sw-room-result" class="hidden rounded-xl border border-cyan-400/30 bg-slate-950 p-3 text-center space-y-1">
+          <p class="text-[10px] uppercase tracking-widest text-cyan-300">Kode Sambungan</p>
+          <p id="sw-room-code" class="font-mono text-2xl sm:text-3xl font-black tracking-[0.22em] text-white"></p>
+          <p id="sw-room-help" class="text-[11px] text-slate-400">Menunggu perangkat penerima…</p>
+        </div>
+        <div class="border-t border-slate-800 pt-3 space-y-2">
+          <label for="sw-join-code" class="block text-xs font-bold text-slate-200">Punya kode dari perangkat lain?</label>
+          <div class="flex gap-2">
+            <input id="sw-join-code" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="MASUKKAN KODE" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-center font-mono text-sm font-bold tracking-widest text-white uppercase" />
+            <button id="sw-join-room" type="button" class="shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 text-xs font-extrabold text-white">Gabung</button>
+          </div>
+        </div>
+        <p id="sw-cloud-message" role="status" aria-live="polite" class="text-[11px] text-slate-400">Koneksi otomatis memerlukan konfigurasi Firebase.</p>
+      </section>
       <!-- Tab Peran di Modal -->
       <div class="grid grid-cols-2 gap-2 p-1 bg-slateDark-950 rounded-2xl border border-slate-800">
         <button id="modal-tab-host" onclick="switchModalTab('host')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-brand-600 text-white shadow">
@@ -1902,5 +1930,12 @@
     });
   }
 </script>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./firebase-signaling.js"></script>
+
 </body>
 </html>

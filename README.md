@@ -1,35 +1,39 @@
-# ShareWeb — Sinkronisasi PWA Tahap 1.5
+# ShareWeb — Tahap 2: Firebase Signaling + WebRTC
 
-Paket ini menyamakan struktur file PWA ShareWeb untuk GitHub Pages.
+Paket ini menambahkan koneksi otomatis berbasis kode ruang. File dikirim melalui WebRTC DataChannel; Firebase hanya menangani signaling.
 
-## Struktur wajib di root repository
+## File tambahan
+- `firebase-config.js` — konfigurasi proyek Firebase.
+- `firebase-signaling.js` — anonymous auth, pembuatan kode ruang, offer/answer.
+- `database.rules.json` — aturan Realtime Database untuk struktur `rooms`.
 
-- `index.html`
-- `manifest.webmanifest`
-- `sw.js`
-- `icons/icon-192.png`
-- `icons/icon-512.png`
-- `icons/apple-touch-icon.png`
+## 1. Isi konfigurasi
+Firebase Console → Project settings → General → Your apps → ShareWeb → Config.
+Salin `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId` ke `firebase-config.js`.
 
-Jangan mengunggah folder `shareweb_v1` sebagai subfolder. Unggah ISI paket ini ke root repository `Sharing`.
+Untuk `databaseURL`, buka Realtime Database dan salin URL persis yang tampil di halaman database. Jangan menebak URL.
 
-## Cara memperbarui dari iPad
+## 2. Authentication
+Authentication → Sign-in method → Anonymous → Enable → Save.
 
-1. Ekstrak ZIP di aplikasi Files.
-2. Buka `github.com/zamwellproject/Sharing` melalui Safari.
-3. Pilih **Add file → Upload files**.
-4. Unggah `index.html`, `manifest.webmanifest`, `sw.js`, dan folder `icons` beserta isinya ke root repository.
-5. Commit perubahan pada branch `main`.
-6. Tunggu GitHub Pages selesai memperbarui website.
-7. Di Safari, buka ulang `https://zamwellproject.github.io/Sharing/`. Jika masih melihat versi lama, tutup tab ShareWeb lalu buka kembali; bila perlu hapus aplikasi Home Screen lama dan tambahkan ulang setelah situs diperbarui.
+## 3. Authorized domain
+Authentication → Settings → Authorized domains → Add domain:
+`zamwellproject.github.io`
 
-## Perubahan di paket 1.5
+## 4. Realtime Database Rules
+Buat database di lokasi Singapore jika tersedia. Buka tab Rules, ganti rules dengan isi `database.rules.json`, lalu tekan Publish. Jangan gunakan Test Mode.
 
-- Semua referensi ikon menggunakan folder `./icons/`.
-- Cache service worker dinaikkan ke `shareweb-shell-v2`.
-- Aktivasi service worker hanya membersihkan cache milik ShareWeb, bukan cache proyek lain pada origin GitHub Pages.
-- Metadata PWA dan ikon Apple tetap dipertahankan.
+## 5. Upload dari iPad
+Unggah/replace file ke root repository `zamwellproject/Sharing`:
+`index.html`, `firebase-config.js`, `firebase-signaling.js`, `database.rules.json`, `README.md`.
+Pastikan `manifest.webmanifest`, `sw.js`, dan `icons/` tetap ada. Commit ke `main`.
 
-## Status
+## 6. Uji
+Buka ShareWeb di dua perangkat. Pengirim: Hubungkan HP/PC → Buat Kode Sambungan. Penerima: masukkan kode 10 karakter → Gabung. Setelah DataChannel terbuka, uji dengan file kecil dahulu.
 
-Ini adalah sinkronisasi dan perbaikan fondasi PWA. Ini BELUM mengaktifkan koneksi otomatis lintas internet. Signaling publik dan TURN relay masih menjadi pekerjaan Tahap 2/3.
+## Batasan
+- ICE memakai STUN publik Google; jaringan tertentu memerlukan TURN relay yang belum termasuk.
+- SDP dikirim setelah ICE gathering selesai; sambungan dapat memerlukan beberapa detik.
+- Isi file tidak melewati Firebase.
+- Pengujian dua perangkat fisik tetap diperlukan. Safari iOS dapat membatasi proses saat tab berada di latar belakang.
+- Ini implementasi awal signaling, bukan audit keamanan formal.
