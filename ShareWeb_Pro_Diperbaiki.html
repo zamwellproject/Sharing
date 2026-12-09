@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShareWeb — Kirim File Instan P2P (Ala SHAREit & AirDrop)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <!-- QRCode.js Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- jsQR Decoder untuk pemindaian QR lintas browser (Safari/Firefox/Chrome) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <!-- JSZip untuk Unduh Semua File Sekaligus -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            },
+            slateDark: {
+              850: '#131c31',
+              900: '#0b1120',
+              950: '#060913',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    @keyframes radar-wave {
+      0% { transform: scale(0.65); opacity: 0.7; }
+      100% { transform: scale(2.6); opacity: 0; }
+    }
+    .radar-wave {
+      animation: radar-wave 3s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .radar-wave-2 { animation-delay: 1s; }
+    .radar-wave-3 { animation-delay: 2s; }
+
+    @keyframes float-bubble {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .peer-bubble {
+      animation: float-bubble 3.2s ease-in-out infinite;
+    }
+
+    html { color-scheme: dark; scroll-behavior: smooth; }
+    body { -webkit-tap-highlight-color: transparent; }
+    button, input, a { touch-action: manipulation; }
+    img, video, canvas { max-width: 100%; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.7); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(59, 130, 246, 0.8); }
+
+    #offer-qr-container img,
+    #answer-qr-container img,
+    #offer-qr-container canvas,
+    #answer-qr-container canvas {
+      margin: 0 auto;
+      border-radius: 1rem;
+      padding: 12px;
+      background: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body class="bg-slateDark-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-brand-500 selection:text-white overflow-x-hidden">
+
+  <!-- OVERLAY DRAG & DROP LAYAR PENUH -->
+  <div id="global-drop-overlay" class="hidden fixed inset-0 z-50 bg-brand-950/90 backdrop-blur-md border-4 border-dashed border-cyan-400 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+    <div class="w-24 h-24 rounded-3xl bg-cyan-500/20 border border-cyan-400 flex items-center justify-center mb-4 animate-bounce">
+      <svg class="w-12 h-12 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+      </svg>
+    </div>
+    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Lepaskan File di Sini untuk Langsung Mengirim!</h2>
+    <p class="text-sm text-cyan-200 mt-2">Mendukung banyak file & folder sekaligus</p>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-30 bg-slateDark-900/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-500 via-cyan-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-brand-500/25">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">ShareWeb</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Instan P2P</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Kirim file 1-klik • Tanpa batas ukuran • Langsung antar perangkat</p>
+        </div>
+      </div>
+
+      <!-- Status & Identitas -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="openNewTabHelper()" title="Buka tab baru untuk uji kirim instan" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>Tab Uji</span>
+        </button>
+
+        <div id="conn-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-300 transition-all">
+          <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span id="conn-text">Radar Aktif</span>
+        </div>
+
+        <button id="btn-disconnect" onclick="disconnectActivePeer()" class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition">
+          Putuskan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- 1. HERO RADAR ALA AIRDROP / SHAREIT (AUTO-DISCOVERY & DIRECT SEND) -->
+    <section class="relative bg-gradient-to-b from-slateDark-900 to-slateDark-950 border border-slate-800/90 rounded-3xl p-5 sm:p-8 shadow-2xl overflow-hidden">
+      <!-- Dekorasi Cahaya Latar -->
+      <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-brand-600/15 blur-3xl rounded-full pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col items-center text-center">
+        <!-- Info Perangkat Anda -->
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs mb-4 shadow">
+          <span id="local-avatar-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          <span class="text-slate-400">Anda dikenali sebagai:</span>
+          <strong id="local-device-name" class="text-white font-bold">Memuat...</strong>
+        </div>
+
+        <!-- AREA RADAR INTERAKTIF -->
+        <div class="relative w-full max-w-lg h-56 sm:h-64 flex items-center justify-center my-1">
+          <!-- Gelombang Radar -->
+          <div class="radar-wave absolute w-28 h-28 rounded-full border border-brand-500/40 bg-brand-500/5 pointer-events-none"></div>
+          <div class="radar-wave radar-wave-2 absolute w-28 h-28 rounded-full border border-cyan-400/30 bg-cyan-400/5 pointer-events-none"></div>
+          <div class="radar-wave radar-wave-3 absolute w-28 h-28 rounded-full border border-emerald-400/20 pointer-events-none"></div>
+
+          <!-- Perangkat Terdeteksi (Otomatis Muncul di Sekitar Radar) -->
+          <div id="radar-peers-layer" class="absolute inset-0 flex items-center justify-around px-2 sm:px-6 pointer-events-none">
+            <!-- Gelembung perangkat mitra akan dirender otomatis di sini -->
+          </div>
+
+          <!-- Pusat Radar: Tombol Aksi Utama "Kirim File Sekarang" -->
+          <button onclick="triggerQuickFilePick()" class="group relative z-20 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-tr from-brand-600 via-brand-500 to-cyan-400 hover:scale-105 active:scale-95 transition-all duration-200 flex flex-col items-center justify-center shadow-2xl shadow-brand-500/40 border-4 border-slateDark-950 cursor-pointer">
+            <svg class="w-9 h-9 sm:w-10 sm:h-10 text-white mb-1 group-hover:-translate-y-0.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+            <span class="text-xs sm:text-sm font-extrabold text-white tracking-tight">Kirim File</span>
+            <span class="text-[10px] text-cyan-100 font-medium">Klik / Drop</span>
+          </button>
+        </div>
+
+        <!-- Status Radar & Petunjuk Singkat -->
+        <p id="radar-headline" class="text-sm sm:text-base font-bold text-white mt-1">
+          Mencari perangkat di sekitar secara otomatis...
+        </p>
+        <p id="radar-subtext" class="text-xs text-slate-400 max-w-md mt-1">
+          Buka ShareWeb di tab lain (otomatis terdeteksi) atau hubungkan HP ↔ Laptop dalam 1 langkah di bawah.
+        </p>
+
+        <!-- BAR AKSI CEPAT (ZERO-FRICTION PAIRING BUTTONS) -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-2xl">
+          <!-- Tombol Utama 1: Pilih File -->
+          <button onclick="triggerQuickFilePick()" class="px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-brand-600/30 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Pilih & Kirim File</span>
+          </button>
+
+          <!-- Tombol Utama 2: Hubungkan HP / Perangkat Lain (QR & Magic Link) -->
+          <button onclick="openConnectModal('host')" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs sm:text-sm font-bold transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+            <span>Hubungkan HP / PC (QR)</span>
+          </button>
+
+          <!-- Tombol Utama 3: Pindai QR / Gabung -->
+          <button onclick="openConnectModal('guest')" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs sm:text-sm font-bold transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Pindai QR / Gabung</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANDUAN VISUAL 3 LANGKAH (OTOMATIS HILANG SAAT TERHUBUNG) -->
+    <section id="quick-guide-banner" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="bg-slateDark-900/80 border border-slate-800/80 rounded-2xl p-4 flex items-start gap-3">
+        <span class="w-7 h-7 rounded-xl bg-brand-500/20 text-brand-400 font-extrabold text-xs flex items-center justify-center shrink-0">1</span>
+        <div>
+          <h3 class="text-xs font-bold text-white">Deteksi Otomatis atau Scan QR</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Tab di perangkat yang sama langsung muncul di radar. Untuk HP ↔ Laptop, cukup scan QR dengan kamera bawaan HP.</p>
+        </div>
+      </div>
+      <div class="bg-slateDark-900/80 border border-slate-800/80 rounded-2xl p-4 flex items-start gap-3">
+        <span class="w-7 h-7 rounded-xl bg-cyan-500/20 text-cyan-400 font-extrabold text-xs flex items-center justify-center shrink-0">2</span>
+        <div>
+          <h3 class="text-xs font-bold text-white">Drop, Paste (Ctrl+V), atau Pilih</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Jatuhkan file di mana saja atau tempel screenshot langsung. File otomatis dikirim seketika tanpa langkah tambahan.</p>
+        </div>
+      </div>
+      <div class="bg-slateDark-900/80 border border-slate-800/80 rounded-2xl p-4 flex items-start gap-3">
+        <span class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0">3</span>
+        <div>
+          <h3 class="text-xs font-bold text-white">Simpan Otomatis & Pratinjau</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">File yang diterima langsung tersimpan ke perangkat penerima dan bisa dipratinjau atau diunduh sebagai ZIP.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- MONITOR TRANSFER AKTIF (MUNCUL SAAT SEDANG MENGIRIM/MENERIMA) -->
+    <section id="active-transfer-card" class="hidden bg-slateDark-900 border border-brand-500/50 rounded-2xl p-5 shadow-2xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></span>
+          <h3 id="transfer-direction-title" class="font-bold text-white text-sm sm:text-base">Mengirim File...</h3>
+        </div>
+        <div class="flex items-center gap-2.5 text-xs font-mono">
+          <span id="transfer-speed" class="px-2.5 py-1 rounded-lg bg-brand-500/20 text-cyan-300 font-bold">0 MB/s</span>
+          <span id="transfer-eta" class="text-slate-400">Sisa: --</span>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs">
+          <span id="active-file-name" class="font-semibold text-slate-200 truncate max-w-[72%]">dokumen.pdf</span>
+          <span id="active-file-percent" class="font-extrabold text-cyan-400">0%</span>
+        </div>
+        <div class="w-full h-3 bg-slateDark-950 rounded-full overflow-hidden border border-slate-800">
+          <div id="active-progress-bar" class="h-full bg-gradient-to-r from-brand-500 via-cyan-400 to-emerald-400 transition-all duration-150 rounded-full" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[11px] text-slate-400">
+          <span id="active-bytes-status">0 B / 0 B</span>
+          <span id="batch-counter-status">File 1 dari 1</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GRID UTAMA: ANTREAN KIRIM & PESAN CEPAT (KIRI) | FILE DITERIMA & RIWAYAT (KANAN) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- KOLOM KIRI (5 Kolom): Antrean File Tertunda & Pesan/Clipboard Instan -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Kotak Antrean File (Muncul jika memilih file sebelum terhubung) -->
+        <div class="bg-slateDark-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">Kirim Cepat (Drop / Paste)</h2>
+              <p class="text-[11px] text-slate-400">Otomatis terkirim begitu mitra terhubung</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-clear-queue" onclick="clearFileQueue()" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 font-semibold">
+                Hapus
+              </button>
+              <button onclick="triggerQuickFilePick()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-brand-400 transition">
+                + File
+              </button>
+            </div>
+          </div>
+
+          <input id="file-picker" type="file" multiple class="hidden" />
+
+          <!-- Dropzone Ringkas -->
+          <div id="dropzone" onclick="triggerQuickFilePick()" class="border-2 border-dashed border-slate-700/90 hover:border-brand-500 bg-slateDark-950/70 hover:bg-brand-500/5 rounded-2xl p-5 text-center cursor-pointer transition">
+            <p class="text-xs sm:text-sm font-semibold text-slate-200">Klik untuk pilih file, seret ke layar, atau tekan <kbd class="px-1.5 py-0.5 text-[10px] bg-slate-800 border border-slate-700 rounded">Ctrl+V</kbd></p>
+            <p class="text-[11px] text-slate-500 mt-1">Foto, Video, Musik, Dokumen, APK, ZIP</p>
+          </div>
+
+          <!-- Daftar Antrean -->
+          <div id="file-queue-container" class="hidden space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+
+          <!-- Footer Antrean -->
+          <div id="queue-footer" class="hidden flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <span id="queue-summary" class="text-xs text-slate-400 font-medium">0 file</span>
+            <button id="btn-start-send" onclick="startBatchTransfer()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition shadow">
+              Kirim Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- PESAN & CLIPBOARD INSTAN 1-KLIK -->
+        <div class="bg-slateDark-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+              </svg>
+              <span>Kirim Teks / Tautan Instan</span>
+            </h3>
+            <button onclick="pasteAndSendClipboard()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-cyan-300 border border-slate-700 transition">
+              Tempel & Kirim
+            </button>
+          </div>
+
+          <div id="chat-messages" class="h-32 overflow-y-auto bg-slateDark-950 border border-slate-800 rounded-xl p-3 space-y-2 text-xs">
+            <p class="text-slate-500 text-center italic py-8">Kirim catatan, kata sandi Wi-Fi, atau link langsung ke perangkat mitra.</p>
+          </div>
+
+          <form onsubmit="sendQuickText(event)" class="flex gap-2">
+            <input id="quick-text-input" type="text" placeholder="Ketik pesan atau tempel tautan..." class="flex-1 bg-slateDark-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition">
+              Kirim
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+      <!-- KOLOM KANAN (7 Kolom): FILE DITERIMA & RIWAYAT SESI -->
+      <div class="lg:col-span-7">
+        <div class="bg-slateDark-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-bold text-white">File Diterima</h2>
+              <span id="received-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">0</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700">
+                <input id="auto-download-toggle" type="checkbox" checked class="rounded text-brand-500 focus:ring-0 bg-slate-900 border-slate-600" />
+                <span>Simpan Otomatis</span>
+              </label>
+
+              <button id="btn-download-zip" onclick="downloadAllAsZip()" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow">
+                Simpan Semua (.ZIP)
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Kategori File Diterima -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button onclick="filterReceivedCategory('all')" data-rcat="all" class="rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white shrink-0">Semua</button>
+            <button onclick="filterReceivedCategory('image')" data-rcat="image" class="rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0">Foto</button>
+            <button onclick="filterReceivedCategory('video')" data-rcat="video" class="rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0">Video</button>
+            <button onclick="filterReceivedCategory('audio')" data-rcat="audio" class="rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0">Musik</button>
+            <button onclick="filterReceivedCategory('doc')" data-rcat="doc" class="rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0">Dokumen</button>
+          </div>
+
+          <!-- Daftar File Diterima -->
+          <div id="received-files-list" class="space-y-2.5 max-h-[26rem] overflow-y-auto pr-1">
+            <div class="text-center py-12 px-4 border border-dashed border-slate-800 rounded-2xl">
+              <p class="text-sm text-slate-300 font-semibold">Kotak Terima Masih Kosong</p>
+              <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Setiap file yang dikirim dari perangkat lain akan otomatis muncul dan tersimpan di sini.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- MODAL KONEKSI ANTAR-PERANGKAT (MAGIC LINK + QR CODE TERKOMPRESI) -->
+  <div id="connect-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slateDark-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="font-extrabold text-white text-base sm:text-lg">Hubungkan HP ↔ Laptop</h3>
+          <p class="text-xs text-slate-400">Koneksi langsung WebRTC P2P tanpa server perantara</p>
+        </div>
+        <button onclick="closeConnectModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Tab Peran di Modal -->
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slateDark-950 rounded-2xl border border-slate-800">
+        <button id="modal-tab-host" onclick="switchModalTab('host')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-brand-600 text-white shadow">
+          Buat QR / Tautan
+        </button>
+        <button id="modal-tab-guest" onclick="switchModalTab('guest')" class="py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white">
+          Pindai QR / Tempel
+        </button>
+      </div>
+
+      <!-- TAB 1: HOST (BUAT MAGIC LINK & QR) -->
+      <div id="modal-view-host" class="space-y-4">
+        <div class="bg-slateDark-950 border border-slate-800 rounded-2xl p-4 text-center space-y-3">
+          <p class="text-xs text-slate-300">
+            <strong>Cara Termudah:</strong> Pindai QR di bawah dengan <strong>Kamera Bawaan HP</strong> atau bagikan tautan langsung lewat WhatsApp/Telegram.
+          </p>
+
+          <div id="offer-qr-container" class="flex justify-center py-1 min-h-[190px] items-center">
+            <span class="text-xs text-slate-500 animate-pulse">Menyiapkan QR Code pintar...</span>
+          </div>
+
+          <!-- Tombol Share Sheet & Salin Tautan -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="shareMagicLink()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              <span>Bagikan Tautan</span>
+            </button>
+            <button onclick="copyMagicLink()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold transition">
+              Salin Tautan Pintar
+            </button>
+          </div>
+          <input id="offer-magic-url" type="hidden" />
+        </div>
+
+        <!-- Langkah Konfirmasi Balasan dari Perangkat Kedua -->
+        <div class="bg-slateDark-950 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300">Langkah Terakhir: Konfirmasi Perangkat Mitra</span>
+            <button onclick="openQRScanner('answer-code-input')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-cyan-400 border border-slate-700">
+              Scan QR Balasan
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <input id="answer-code-input" type="text" placeholder="Tempel kode balasan dari mitra..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-brand-500" />
+            <button onclick="pasteClipboardTo('answer-code-input', true)" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shrink-0">
+              Tempel & Hubungkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: GUEST (TERIMA UNDANGAN / PINDAI QR) -->
+      <div id="modal-view-guest" class="hidden space-y-4">
+        <div class="bg-slateDark-950 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <p class="text-xs text-slate-300">
+            Pindai QR dari layar perangkat pengirim, atau klik tombol <strong>Tempel dari Clipboard</strong> jika tautan sudah disalin.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openQRScanner('guest-offer-input')" class="py-3 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>Buka Kamera QR</span>
+            </button>
+            <button onclick="pasteClipboardTo('guest-offer-input', false)" class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold transition">
+              Tempel dari Clipboard
+            </button>
+          </div>
+
+          <input id="guest-offer-input" type="text" placeholder="Atau tempel tautan / kode undangan di sini..." oninput="handleGuestTokenInput()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500" />
+        </div>
+
+        <!-- Output Balasan Guest -->
+        <div id="answer-output-box" class="hidden bg-slateDark-950 border border-emerald-500/40 rounded-2xl p-4 text-center space-y-3">
+          <span class="text-xs font-bold text-emerald-400 block">Tunjukkan QR ini ke kamera Host (atau Bagikan Kode)</span>
+          <div id="answer-qr-container" class="flex justify-center"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="shareAnswerToken()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+              Bagikan Balasan
+            </button>
+            <button onclick="copyInputText('answer-code-text', 'Kode Balasan')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700">
+              Salin Kode Balasan
+            </button>
+          </div>
+          <input id="answer-code-text" type="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMINDAI QR KAMERA (DENGAN JSQR FALLBACK UNIVERSAL) -->
+  <div id="qr-scanner-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slateDark-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-base">Pindai Kode QR</h3>
+        <button onclick="closeQRScanner()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="relative rounded-2xl overflow-hidden bg-black aspect-square flex items-center justify-center border border-slate-700">
+        <video id="qr-video" class="w-full h-full object-cover" playsinline muted></video>
+        <canvas id="qr-canvas" class="hidden"></canvas>
+        <div class="absolute inset-10 border-2 border-cyan-400 rounded-2xl pointer-events-none shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
+      </div>
+      <p id="qr-scanner-hint" class="text-xs text-slate-300 text-center">
+        Arahkan kamera ke layar perangkat mitra. Pemindaian berjalan otomatis.
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL PRATINJAU MEDIA -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slateDark-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="preview-modal-title" class="font-bold text-white text-sm sm:text-base truncate pr-4">Pratinjau File</h3>
+        <button onclick="closePreviewModal()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="preview-modal-body" class="max-h-[65vh] overflow-auto flex items-center justify-center bg-slateDark-950 rounded-2xl p-3"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closePreviewModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">Tutup</button>
+        <a id="preview-download-btn" href="#" download class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white">Simpan File</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT UTAMA APLIKASI -->
+  <script>
+    /**
+     * ============================================================================
+     * KONFIGURASI & STATE GLOBAL SHAREWEB ZERO-FRICTION P2P
+     * ============================================================================
+     */
+    const CHUNK_SIZE = 32768; // 32 KB per paket
+    const MAX_BUFFERED_AMOUNT = 524288; // 512 KB backpressure limit
+
+    const state = {
+      localId: 'peer-' + Math.random().toString(36).substring(2, 10),
+      localDevice: generateDeviceIdentity(),
+      discoveredPeers: new Map(), // peerId -> { id, name, color, lastSeen }
+      activeTransport: null, // 'local' | 'webrtc' | null
+      activePeerName: '',
+      activePeerId: null,
+
+      fileQueue: [], // { id, file, category, previewUrl }
+      receivedFiles: [], // { id, name, size, type, category, blob, url, speed, time }
+      receivedFilter: 'all',
+      isTransferring: false,
+
+      // BroadcastChannel (Auto-Discovery Radar Lokal)
+      radarChannel: null,
+      heartbeatTimer: null,
+
+      // WebRTC P2P
+      pc: null,
+      dataChannel: null,
+      currentOfferToken: '',
+      currentAnswerToken: '',
+
+      // Chunk Reassembly
+      incomingMeta: null,
+      incomingBuffers: [],
+      incomingBytes: 0,
+      incomingStartTime: 0,
+
+      // QR Scanner
+      qrStream: null,
+      qrAnimFrame: null,
+      qrTargetInputId: null
+    };
+
+    /**
+     * ============================================================================
+     * INISIALISASI APLIKASI & AUTO-DISCOVERY RADAR
+     * ============================================================================
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('local-device-name').textContent = state.localDevice.name;
+      document.getElementById('local-avatar-dot').style.backgroundColor = state.localDevice.color;
+
+      initLocalRadarDiscovery();
+      setupGlobalDragDropAndPaste();
+      checkIncomingMagicHash();
+      if (!window.isSecureContext) {
+        showToast('Untuk QR kamera dan koneksi lintas perangkat, buka ShareWeb melalui HTTPS atau localhost.', 'warning');
+      }
+      if (typeof QRCode === 'undefined' || typeof JSZip === 'undefined') {
+        showToast('Sebagian pustaka belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 'warning');
+      }
+    });
+
+    function generateDeviceIdentity() {
+      const ua = navigator.userAgent;
+      let os = 'Browser Web';
+      if (/Android/i.test(ua)) os = 'Android';
+      else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iPhone/iPad';
+      else if (/Windows/i.test(ua)) os = 'Windows PC';
+      else if (/Mac/i.test(ua)) os = 'MacBook';
+      else if (/Linux/i.test(ua)) os = 'Linux PC';
+
+      const palette = [
+        { label: 'Biru', hex: '#38bdf8' },
+        { label: 'Hijau', hex: '#34d399' },
+        { label: 'Ungu', hex: '#a78bfa' },
+        { label: 'Oranye', hex: '#fb923c' },
+        { label: 'Pink', hex: '#f472b6' }
+      ];
+      const pick = palette[Math.floor(Math.random() * palette.length)];
+      return {
+        name: `${os} • ${pick.label}`,
+        color: pick.hex
+      };
+    }
+
+    /**
+     * Auto-Discovery Mode Lokal / Tab (Persis AirDrop / Snapdrop)
+     * Setiap tab/jendela yang membuka ShareWeb otomatis muncul di radar tanpa perlu PIN.
+     */
+    function initLocalRadarDiscovery() {
+      if (!('BroadcastChannel' in window)) return;
+
+      state.radarChannel = new BroadcastChannel('shareweb-auto-radar-v2');
+
+      state.radarChannel.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg || msg.from === state.localId) return;
+
+        if (msg.type === 'radar-presence') {
+          const isNew = !state.discoveredPeers.has(msg.from);
+          state.discoveredPeers.set(msg.from, {
+            id: msg.from,
+            name: msg.name,
+            color: msg.color,
+            lastSeen: Date.now()
+          });
+          renderRadarPeers();
+          if (isNew) {
+            // Balas langsung agar perangkat baru juga langsung melihat kita
+            broadcastPresence();
+          }
+        } else if (msg.type === 'direct-payload' && (!msg.to || msg.to === state.localId)) {
+          // Otomatis aktifkan status terhubung saat menerima data dari peer lokal
+          if (state.activeTransport !== 'webrtc' && state.activePeerId !== msg.from) {
+            const peer = state.discoveredPeers.get(msg.from);
+            setActiveConnection('local', peer ? peer.name : 'Perangkat Radar', msg.from);
+          }
+          handleIncomingPayload(msg.payload);
+        }
+      };
+
+      const broadcastPresence = () => {
+        state.radarChannel.postMessage({
+          type: 'radar-presence',
+          from: state.localId,
+          name: state.localDevice.name,
+          color: state.localDevice.color
+        });
+      };
+
+      broadcastPresence();
+      state.heartbeatTimer = setInterval(() => {
+        broadcastPresence();
+        // Bersihkan peer yang sudah tidak aktif > 6 detik
+        const now = Date.now();
+        let changed = false;
+        for (const [id, peer] of state.discoveredPeers.entries()) {
+          if (now - peer.lastSeen > 6500) {
+            state.discoveredPeers.delete(id);
+            changed = true;
+            if (state.activeTransport === 'local' && state.activePeerId === id) {
+              disconnectActivePeer();
+            }
+          }
+        }
+        if (changed) renderRadarPeers();
+      }, 2000);
+
+      window.addEventListener('beforeunload', () => {
+        if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+        if (state.radarChannel) state.radarChannel.close();
+        if (state.qrStream) state.qrStream.getTracks().forEach(track => track.stop());
+        state.receivedFiles.forEach(file => { if (file.url) URL.revokeObjectURL(file.url); });
+        state.fileQueue.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
+      });
+    }
+
+    function renderRadarPeers() {
+      const layer = document.getElementById('radar-peers-layer');
+      const headline = document.getElementById('radar-headline');
+      const subtext = document.getElementById('radar-subtext');
+
+      const peers = Array.from(state.discoveredPeers.values());
+
+      if (peers.length === 0 && state.activeTransport !== 'webrtc') {
+        layer.innerHTML = '';
+        headline.textContent = 'Mencari perangkat di sekitar secara otomatis...';
+        subtext.textContent = 'Buka ShareWeb di tab lain (otomatis muncul di sini) atau klik "Hubungkan HP / PC (QR)".';
+        return;
+      }
+
+      if (state.activeTransport === 'webrtc') {
+        headline.textContent = `Terhubung Langsung dengan ${state.activePeerName}`;
+        subtext.textContent = 'Jalur P2P aktif! Klik tombol Kirim File atau jatuhkan file di mana saja.';
+      } else {
+        headline.textContent = `${peers.length} Perangkat Siap Menerima di Radar`;
+        subtext.textContent = 'Klik ikon perangkat di radar untuk langsung memilih & mengirim file!';
+      }
+
+      layer.innerHTML = peers.map((peer, idx) => {
+        const isSelected = state.activeTransport === 'local' && state.activePeerId === peer.id;
+        const posClass = idx % 2 === 0 ? '-mt-24 sm:-mt-28' : 'mt-24 sm:mt-28';
+        return `
+          <button onclick="selectRadarPeerAndSend('${peer.id}')" style="animation-delay: ${idx * 0.4}s"
+            class="peer-bubble pointer-events-auto ${posClass} flex flex-col items-center gap-1.5 group focus:outline-none">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slateDark-900 border-2 ${isSelected ? 'border-emerald-400 ring-4 ring-emerald-400/20' : 'border-cyan-400/80 group-hover:border-white'} flex items-center justify-center shadow-xl transition transform group-hover:scale-110">
+              <span class="w-8 h-8 rounded-full flex items-center justify-center text-slateDark-950 font-extrabold text-xs" style="background-color: ${peer.color}">
+                ${peer.name.slice(0, 2).toUpperCase()}
+              </span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/95 border border-slate-700 text-white shadow group-hover:bg-brand-600 transition">
+              ${escapeHtml(peer.name)}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectRadarPeerAndSend(peerId) {
+      const peer = state.discoveredPeers.get(peerId);
+      if (!peer) return;
+      setActiveConnection('local', peer.name, peer.id);
+      if (state.fileQueue.length > 0) {
+        startBatchTransfer();
+      } else {
+        triggerQuickFilePick();
+      }
+    }
+
+    function setActiveConnection(transport, peerName, peerId = null) {
+      state.activeTransport = transport;
+      state.activePeerName = peerName;
+      state.activePeerId = peerId;
+
+      const badge = document.getElementById('conn-badge');
+      const dot = document.getElementById('conn-dot');
+      const text = document.getElementById('conn-text');
+      const btnDisc = document.getElementById('btn-disconnect');
+      const guide = document.getElementById('quick-guide-banner');
+
+      badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 transition-all';
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      text.textContent = `Terhubung: ${peerName}`;
+      btnDisc.classList.remove('hidden');
+      guide.classList.add('hidden');
+
+      renderRadarPeers();
+      updateSendButtonState();
+
+      // Jika sudah ada antrean file menunggu, otomatis langsung kirim!
+      if (state.fileQueue.length > 0 && !state.isTransferring) {
+        startBatchTransfer();
+      }
+    }
+
+    function disconnectActivePeer() {
+      if (state.dataChannel) {
+        try { state.dataChannel.close(); } catch (e) {}
+        state.dataChannel = null;
+      }
+      if (state.pc) {
+        try { state.pc.close(); } catch (e) {}
+        state.pc = null;
+      }
+      state.activeTransport = null;
+      state.activePeerName = '';
+      state.activePeerId = null;
+
+      const badge = document.getElementById('conn-badge');
+      const dot = document.getElementById('conn-dot');
+      const text = document.getElementById('conn-text');
+      const btnDisc = document.getElementById('btn-disconnect');
+
+      badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-300 transition-all';
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse';
+      text.textContent = 'Radar Aktif';
+      btnDisc.classList.add('hidden');
+
+      renderRadarPeers();
+      updateSendButtonState();
+      showToast('Koneksi dengan perangkat mitra diputus.', 'info');
+    }
+
+    /**
+     * ============================================================================
+     * KOMPRESI TOKEN WEBRTC (COMPRESSIONSTREAM GZIP + BASE64URL) & MAGIC LINK
+     * ============================================================================
+     */
+    // Token signaling dibuat tanpa kompresi agar kompatibel lintas browser.
+    // SDP umumnya cukup kecil untuk dikirim sebagai QR atau tautan.
+    async function compressToken(obj) {
+      const jsonStr = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return 'u.' + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function decompressToken(tokenStr) {
+      let clean = String(tokenStr || '').trim();
+      const hashMatch = clean.match(/#connect=([^&\s]+)/);
+      if (hashMatch) clean = decodeURIComponent(hashMatch[1]);
+      if (clean.includes('?')) clean = clean.split('?')[0];
+
+      if (clean.startsWith('u.')) {
+        const b64 = clean.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+        const binary = atob(b64 + pad);
+        const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      // Dukungan token lama versi z.* pada browser yang mendukung deflate-raw.
+      if (clean.startsWith('z.') && 'DecompressionStream' in window) {
+        const buf = base64UrlToBuffer(clean.slice(2));
+        const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return JSON.parse(await new Response(stream).text());
+      }
+      const b64 = clean.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const binary = atob(b64 + pad);
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function bufferToBase64Url(buf) {
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64UrlToBuffer(b64url) {
+      const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const binary = atob(b64 + pad);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    // Cek apakah halaman dibuka dari pemindaian QR Magic Link (#connect=...)
+    async function checkIncomingMagicHash() {
+      const hash = window.location.hash;
+      if (hash && hash.startsWith('#connect=')) {
+        const token = hash.slice('#connect='.length);
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        openConnectModal('guest');
+        document.getElementById('guest-offer-input').value = token;
+        await handleGuestTokenInput();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MODAL KONEKSI WEBRTC P2P (QR CODE, MAGIC LINK & SHARE SHEET)
+     * ============================================================================
+     */
+    function openConnectModal(tab = 'host') {
+      document.getElementById('connect-modal').classList.remove('hidden');
+      switchModalTab(tab);
+    }
+
+    function closeConnectModal() {
+      document.getElementById('connect-modal').classList.add('hidden');
+    }
+
+    function switchModalTab(tab) {
+      const hostTab = document.getElementById('modal-tab-host');
+      const guestTab = document.getElementById('modal-tab-guest');
+      const hostView = document.getElementById('modal-view-host');
+      const guestView = document.getElementById('modal-view-guest');
+
+      if (tab === 'host') {
+        hostTab.className = 'py-2.5 px-3 rounded-xl text-xs font-bold bg-brand-600 text-white shadow';
+        guestTab.className = 'py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white';
+        hostView.classList.remove('hidden');
+        guestView.classList.add('hidden');
+        if (!state.currentOfferToken || !state.pc || state.pc.signalingState === 'closed') {
+          state.currentOfferToken = '';
+          generateHostOfferQR();
+        }
+      } else {
+        guestTab.className = 'py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow';
+        hostTab.className = 'py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white';
+        guestView.classList.remove('hidden');
+        hostView.classList.add('hidden');
+      }
+    }
+
+    function initWebRTCPeer() {
+      if (!('RTCPeerConnection' in window)) throw new Error('Browser ini belum mendukung WebRTC.');
+      if (state.pc) {
+        try { state.pc.close(); } catch (e) {}
+      }
+      state.pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      });
+
+      const peerConnection = state.pc;
+      state.pc.onconnectionstatechange = () => {
+        if (state.pc !== peerConnection) return;
+        const st = peerConnection.connectionState;
+        if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+          if (state.activeTransport === 'webrtc') disconnectActivePeer();
+        }
+      };
+
+      state.pc.ondatachannel = (event) => {
+        setupWebRTCDataChannel(event.channel);
+      };
+    }
+
+    function setupWebRTCDataChannel(channel) {
+      state.dataChannel = channel;
+      state.dataChannel.binaryType = 'arraybuffer';
+      state.dataChannel.bufferedAmountLowThreshold = 128 * 1024;
+
+      state.dataChannel.onopen = () => {
+        closeConnectModal();
+        sendControlPacket({ type: 'hello', deviceName: state.localDevice.name });
+        setActiveConnection('webrtc', state.activePeerName || 'Perangkat Mitra');
+        playNotificationTone();
+        showToast('Perangkat berhasil terhubung secara langsung (P2P)!', 'success');
+      };
+
+      state.dataChannel.onclose = () => {
+        if (state.activeTransport === 'webrtc') disconnectActivePeer();
+      };
+
+      state.dataChannel.onmessage = async (event) => {
+        const payload = event.data instanceof Blob ? await event.data.arrayBuffer() : event.data;
+        handleIncomingPayload(payload);
+      };
+    }
+
+    function waitForIceComplete(pc, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        if (!pc || pc.signalingState === 'closed') return reject(new Error('Koneksi WebRTC sudah ditutup.'));
+        if (pc.iceGatheringState === 'complete') return resolve();
+        const timer = setTimeout(() => {
+          pc.removeEventListener('icegatheringstatechange', onChange);
+          // Timeout tetap mengizinkan percobaan koneksi dengan kandidat yang sudah terkumpul.
+          resolve();
+        }, timeoutMs);
+        function onChange() {
+          if (pc.iceGatheringState === 'complete') {
+            clearTimeout(timer);
+            pc.removeEventListener('icegatheringstatechange', onChange);
+            resolve();
+          }
+        }
+        pc.addEventListener('icegatheringstatechange', onChange);
+      });
+    }
+
+    async function generateHostOfferQR() {
+      try {
+        initWebRTCPeer();
+        const channel = state.pc.createDataChannel('shareweb-fast', { ordered: true });
+        setupWebRTCDataChannel(channel);
+
+        const offer = await state.pc.createOffer();
+        await state.pc.setLocalDescription(offer);
+        await waitForIceComplete(state.pc);
+
+        const compressed = await compressToken({
+          s: state.pc.localDescription.sdp,
+          t: 'offer',
+          n: state.localDevice.name
+        });
+
+        state.currentOfferToken = compressed;
+        const baseUrl = window.location.href.split('#')[0];
+        const magicUrl = `${baseUrl}#connect=${compressed}`;
+        document.getElementById('offer-magic-url').value = magicUrl;
+
+        const qrBox = document.getElementById('offer-qr-container');
+        qrBox.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          // Gunakan Magic URL jika protokol http/https agar kamera HP langsung membuka halaman
+          const qrPayload = baseUrl.startsWith('http') && magicUrl.length < 2600 ? magicUrl : compressed;
+          new QRCode(qrBox, {
+            text: qrPayload,
+            width: 190,
+            height: 190,
+            colorDark: '#060913',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membuat QR koneksi.', 'error');
+      }
+    }
+
+    async function shareMagicLink() {
+      const url = document.getElementById('offer-magic-url').value;
+      if (!url) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Kirim File via ShareWeb',
+            text: `Klik tautan ini untuk terhubung langsung dengan ${state.localDevice.name}:`,
+            url
+          });
+          return;
+        } catch (e) {}
+      }
+      copyMagicLink();
+    }
+
+    function copyMagicLink() {
+      const url = document.getElementById('offer-magic-url').value;
+      if (!url) return;
+      copyRawString(url, 'Tautan Pintar');
+    }
+
+    async function handleGuestTokenInput() {
+      const raw = document.getElementById('guest-offer-input').value.trim();
+      if (!raw) return;
+
+      try {
+        const parsed = await decompressToken(raw);
+        const sdpStr = parsed.s || (parsed.sdp && parsed.sdp.sdp);
+        if (!sdpStr) return;
+
+        state.activePeerName = parsed.n || parsed.name || 'Perangkat Pengirim';
+        initWebRTCPeer();
+
+        await state.pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: sdpStr }));
+        const answer = await state.pc.createAnswer();
+        await state.pc.setLocalDescription(answer);
+        await waitForIceComplete(state.pc);
+
+        const compressedAnswer = await compressToken({
+          s: state.pc.localDescription.sdp,
+          t: 'answer',
+          n: state.localDevice.name
+        });
+
+        state.currentAnswerToken = compressedAnswer;
+        document.getElementById('answer-code-text').value = compressedAnswer;
+        document.getElementById('answer-output-box').classList.remove('hidden');
+
+        const qrBox = document.getElementById('answer-qr-container');
+        qrBox.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrBox, {
+            text: compressedAnswer,
+            width: 185,
+            height: 185,
+            colorDark: '#060913',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+          });
+        }
+        showToast('Kode balasan siap! Tunjukkan QR ke Host atau bagikan kode.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Kode undangan tidak valid.', 'error');
+      }
+    }
+
+    async function acceptHostAnswerToken(raw) {
+      if (!raw || !state.pc) return;
+      try {
+        const parsed = await decompressToken(raw);
+        const sdpStr = parsed.s || (parsed.sdp && parsed.sdp.sdp);
+        if (!sdpStr) throw new Error('SDP balasan kosong');
+
+        state.activePeerName = parsed.n || parsed.name || 'Perangkat Mitra';
+        await state.pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sdpStr }));
+        showToast('Menyambungkan jalur P2P terenkripsi...', 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('Kode balasan tidak dikenali.', 'error');
+      }
+    }
+
+    async function shareAnswerToken() {
+      const code = document.getElementById('answer-code-text').value;
+      if (!code) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Kode Balasan ShareWeb',
+            text: code
+          });
+          return;
+        } catch (e) {}
+      }
+      copyRawString(code, 'Kode Balasan');
+    }
+
+    async function pasteClipboardTo(inputId, isHostAnswer) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          showToast('Clipboard kosong.', 'warning');
+          return;
+        }
+        document.getElementById(inputId).value = text.trim();
+        if (isHostAnswer) {
+          await acceptHostAnswerToken(text.trim());
+        } else {
+          await handleGuestTokenInput();
+        }
+      } catch (err) {
+        const manualVal = document.getElementById(inputId).value.trim();
+        if (manualVal) {
+          if (isHostAnswer) await acceptHostAnswerToken(manualVal);
+          else await handleGuestTokenInput();
+        } else {
+          showToast('Izin baca clipboard dibatasi browser. Silakan tempel manual (Ctrl+V) di kolom.', 'warning');
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ALUR BERBAGI FILE 1-LANGKAH (CLICK, DRAG-DROP LAYAR PENUH, & CTRL+V PASTE)
+     * ============================================================================
+     */
+    function triggerQuickFilePick() {
+      document.getElementById('file-picker').click();
+    }
+
+    function setupGlobalDragDropAndPaste() {
+      const filePicker = document.getElementById('file-picker');
+      const overlay = document.getElementById('global-drop-overlay');
+      let dragDepth = 0;
+
+      filePicker.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          handleSelectedFiles(Array.from(e.target.files));
+          filePicker.value = '';
+        }
+      });
+
+      // Global Drag & Drop di seluruh area browser
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        overlay.classList.remove('hidden');
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragDepth--;
+        if (dragDepth <= 0) {
+          dragDepth = 0;
+          overlay.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        overlay.classList.add('hidden');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleSelectedFiles(Array.from(e.dataTransfer.files));
+        }
+      });
+
+      // Dukungan Paste (Ctrl+V / Cmd+V) untuk kirim screenshot atau file langsung
+      window.addEventListener('paste', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+
+        const pastedFiles = [];
+        for (const item of items) {
+          if (item.kind === 'file') {
+            const file = item.getAsFile();
+            if (file) {
+              const namedFile = file.name === 'image.png'
+                ? new File([file], `Screenshot_${Date.now()}.png`, { type: file.type })
+                : file;
+              pastedFiles.push(namedFile);
+            }
+          }
+        }
+        if (pastedFiles.length > 0) {
+          e.preventDefault();
+          handleSelectedFiles(pastedFiles);
+        }
+      });
+    }
+
+    function handleSelectedFiles(files) {
+      for (const file of files) {
+        const category = detectFileCategory(file.type || '', file.name);
+        const previewUrl = category === 'image' ? URL.createObjectURL(file) : null;
+        state.fileQueue.push({
+          id: 'q-' + Math.random().toString(36).substring(2, 9),
+          file,
+          category,
+          previewUrl
+        });
+      }
+      renderFileQueue();
+
+      // Jika sudah terhubung ke mitra (atau hanya ada 1 perangkat di radar lokal), langsung kirim otomatis!
+      if (isTransportReady()) {
+        startBatchTransfer();
+      } else if (state.discoveredPeers.size === 1) {
+        const [onlyPeer] = state.discoveredPeers.values();
+        setActiveConnection('local', onlyPeer.name, onlyPeer.id);
+      } else {
+        showToast(`${files.length} file siap! Pilih perangkat di Radar atau pindai QR untuk mengirim.`, 'info');
+        openConnectModal('host');
+      }
+    }
+
+    function detectFileCategory(mime, name) {
+      const ext = String(name || '').split('.').pop().toLowerCase();
+      if (mime.startsWith('image/') || ['png','jpg','jpeg','gif','webp','svg','bmp','heic'].includes(ext)) return 'image';
+      if (mime.startsWith('video/') || ['mp4','mov','mkv','webm','avi'].includes(ext)) return 'video';
+      if (mime.startsWith('audio/') || ['mp3','wav','ogg','m4a','flac','aac'].includes(ext)) return 'audio';
+      return 'doc';
+    }
+
+    function removeQueueItem(id) {
+      const idx = state.fileQueue.findIndex(i => i.id === id);
+      if (idx !== -1) {
+        if (state.fileQueue[idx].previewUrl) URL.revokeObjectURL(state.fileQueue[idx].previewUrl);
+        state.fileQueue.splice(idx, 1);
+        renderFileQueue();
+      }
+    }
+
+    function clearFileQueue() {
+      state.fileQueue.forEach(i => { if (i.previewUrl) URL.revokeObjectURL(i.previewUrl); });
+      state.fileQueue = [];
+      renderFileQueue();
+    }
+
+    function renderFileQueue() {
+      const container = document.getElementById('file-queue-container');
+      const footer = document.getElementById('queue-footer');
+      const clearBtn = document.getElementById('btn-clear-queue');
+      const summary = document.getElementById('queue-summary');
+
+      const totalBytes = state.fileQueue.reduce((sum, item) => sum + item.file.size, 0);
+      summary.textContent = `${state.fileQueue.length} file (${formatBytes(totalBytes)})`;
+
+      if (state.fileQueue.length === 0) {
+        container.classList.add('hidden');
+        footer.classList.add('hidden');
+        clearBtn.classList.add('hidden');
+        updateSendButtonState();
+        return;
+      }
+
+      container.classList.remove('hidden');
+      footer.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+
+      container.innerHTML = state.fileQueue.map(item => {
+        const thumb = item.previewUrl
+          ? `<img src="${item.previewUrl}" class="w-9 h-9 rounded-lg object-cover border border-slate-700 shrink-0" />`
+          : `<div class="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] font-bold text-brand-400 uppercase shrink-0">${item.file.name.split('.').pop().slice(0, 4)}</div>`;
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 bg-slateDark-950 border border-slate-800 rounded-xl p-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${thumb}
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(item.file.name)}</p>
+                <p class="text-[10px] text-slate-400">${formatBytes(item.file.size)}</p>
+              </div>
+            </div>
+            <button onclick="removeQueueItem('${item.id}')" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      updateSendButtonState();
+    }
+
+    function updateSendButtonState() {
+      const btn = document.getElementById('btn-start-send');
+      if (!btn) return;
+      btn.disabled = !state.activeTransport || state.fileQueue.length === 0 || state.isTransferring;
+    }
+
+    /**
+     * ============================================================================
+     * ENGINE PENGIRIMAN & PENERIMAAN STREAMING (CHUNKED + SPEED METER)
+     * ============================================================================
+     */
+    function isTransportReady() {
+      if (state.activeTransport === 'webrtc') {
+        return !!state.dataChannel && state.dataChannel.readyState === 'open';
+      }
+      if (state.activeTransport === 'local') {
+        return !!state.radarChannel && !!state.activePeerId && state.discoveredPeers.has(state.activePeerId);
+      }
+      return false;
+    }
+
+    function sendControlPacket(obj) {
+      const str = JSON.stringify(obj);
+      if (state.activeTransport === 'webrtc' && state.dataChannel && state.dataChannel.readyState === 'open') {
+        state.dataChannel.send(str);
+        return true;
+      } else if (state.activeTransport === 'local' && state.radarChannel && state.activePeerId) {
+        state.radarChannel.postMessage({ type: 'direct-payload', from: state.localId, to: state.activePeerId, payload: str });
+        return true;
+      }
+      return false;
+    }
+
+    function sendBinaryChunk(buffer) {
+      if (state.activeTransport === 'webrtc' && state.dataChannel && state.dataChannel.readyState === 'open') {
+        state.dataChannel.send(buffer);
+        return true;
+      } else if (state.activeTransport === 'local' && state.radarChannel && state.activePeerId) {
+        state.radarChannel.postMessage({ type: 'direct-payload', from: state.localId, to: state.activePeerId, payload: buffer });
+        return true;
+      }
+      return false;
+    }
+
+    async function startBatchTransfer() {
+      if (!isTransportReady()) {
+        if (state.activeTransport === 'webrtc') showToast('Koneksi belum siap. Hubungkan ulang perangkat.', 'warning');
+        else openConnectModal('host');
+        return;
+      }
+      if (state.fileQueue.length === 0 || state.isTransferring) return;
+
+      state.isTransferring = true;
+      updateSendButtonState();
+      const items = [...state.fileQueue];
+      const total = items.length;
+      let completed = 0;
+
+      try {
+        for (let i = 0; i < total; i++) {
+          if (!isTransportReady()) throw new Error('Koneksi terputus saat transfer berlangsung.');
+          await streamSingleFile(items[i].file, i + 1, total);
+          completed++;
+          const doneIndex = state.fileQueue.findIndex(entry => entry.id === items[i].id);
+          if (doneIndex !== -1) {
+            const [doneItem] = state.fileQueue.splice(doneIndex, 1);
+            if (doneItem.previewUrl) URL.revokeObjectURL(doneItem.previewUrl);
+            renderFileQueue();
+          }
+        }
+        if (state.fileQueue.length) clearFileQueue();
+        document.getElementById('active-transfer-card').classList.add('hidden');
+        showToast(`Terkirim! ${completed} file selesai dikirim ke ${state.activePeerName}.`, 'success');
+      } catch (err) {
+        console.error('ShareWeb transfer:', err);
+        showToast(err.message || 'Transfer gagal. File yang belum terkirim tetap berada di antrean.', 'error');
+      } finally {
+        state.isTransferring = false;
+        updateSendButtonState();
+      }
+    }
+
+    async function streamSingleFile(file, index, total) {
+      if (!sendControlPacket({
+        type: 'file-meta', name: file.name, size: file.size,
+        mime: file.type || 'application/octet-stream', index, total
+      })) throw new Error('Tidak dapat mengirim metadata file.');
+
+      const startTime = performance.now();
+      let offset = 0;
+      updateProgressMonitor({ direction: `Mengirim ke ${state.activePeerName}...`, name: file.name,
+        sentBytes: 0, totalBytes: file.size, speedBps: 0, index, total });
+
+      while (offset < file.size) {
+        if (!isTransportReady()) throw new Error('Koneksi terputus. Silakan sambungkan kembali.');
+        if (state.activeTransport === 'webrtc' && state.dataChannel.bufferedAmount > MAX_BUFFERED_AMOUNT) {
+          await new Promise(resolve => setTimeout(resolve, 12));
+          continue;
+        }
+        const buf = await file.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
+        if (!sendBinaryChunk(buf)) throw new Error('Pengiriman data terhenti karena koneksi terputus.');
+        offset += buf.byteLength;
+        const elapsed = Math.max((performance.now() - startTime) / 1000, 0.04);
+        updateProgressMonitor({ direction: `Mengirim ke ${state.activePeerName}...`, name: file.name,
+          sentBytes: offset, totalBytes: file.size, speedBps: offset / elapsed, index, total });
+      }
+      if (!sendControlPacket({ type: 'file-end', name: file.name, size: file.size })) {
+        throw new Error('File selesai dibaca, tetapi konfirmasi akhir gagal dikirim.');
+      }
+    }
+
+    function handleIncomingPayload(data) {
+      if (typeof data === 'string') {
+        try {
+          const msg = JSON.parse(data);
+          if (msg.type === 'hello') {
+            setActiveConnection('webrtc', msg.deviceName || 'Perangkat Mitra');
+          } else if (msg.type === 'chat') {
+            appendChatMessage(msg.sender || state.activePeerName, msg.text, false);
+            playNotificationTone();
+            showToast(`Pesan dari ${msg.sender || 'Mitra'}`, 'info');
+          } else if (msg.type === 'file-meta') {
+            if (!msg.name || !Number.isFinite(msg.size) || msg.size < 0 || msg.size > 1024 * 1024 * 1024 * 8) {
+              showToast('Metadata file tidak valid atau ukuran file terlalu besar.', 'error');
+              return;
+            }
+            state.incomingMeta = msg;
+            state.incomingBuffers = [];
+            state.incomingBytes = 0;
+            state.incomingStartTime = performance.now();
+
+            updateProgressMonitor({
+              direction: 'Menerima File...',
+              name: msg.name,
+              sentBytes: 0,
+              totalBytes: msg.size,
+              speedBps: 0,
+              index: msg.index || 1,
+              total: msg.total || 1
+            });
+          } else if (msg.type === 'file-end' && state.incomingMeta) {
+            finalizeReceivedFile();
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        return;
+      }
+
+      if (data instanceof ArrayBuffer && state.incomingMeta) {
+        if (state.incomingBytes + data.byteLength > state.incomingMeta.size) {
+          state.incomingMeta = null; state.incomingBuffers = []; state.incomingBytes = 0;
+          showToast('Data diterima melebihi ukuran yang diumumkan. Transfer dibatalkan.', 'error');
+          return;
+        }
+        state.incomingBuffers.push(data);
+        state.incomingBytes += data.byteLength;
+
+        const elapsed = Math.max((performance.now() - state.incomingStartTime) / 1000, 0.04);
+        const speedBps = state.incomingBytes / elapsed;
+
+        updateProgressMonitor({
+          direction: 'Menerima File...',
+          name: state.incomingMeta.name,
+          sentBytes: state.incomingBytes,
+          totalBytes: state.incomingMeta.size,
+          speedBps,
+          index: state.incomingMeta.index || 1,
+          total: state.incomingMeta.total || 1
+        });
+      }
+    }
+
+    function finalizeReceivedFile() {
+      const meta = state.incomingMeta;
+      if (!meta || state.incomingBytes !== meta.size) {
+        state.incomingMeta = null; state.incomingBuffers = []; state.incomingBytes = 0;
+        document.getElementById('active-transfer-card').classList.add('hidden');
+        showToast('File tidak lengkap. Silakan kirim ulang.', 'error');
+        return;
+      }
+      const elapsed = Math.max((performance.now() - state.incomingStartTime) / 1000, 0.04);
+      const avgSpeed = formatBytes(meta.size / elapsed) + '/s';
+
+      const blob = new Blob(state.incomingBuffers, { type: meta.mime });
+      const url = URL.createObjectURL(blob);
+
+      const record = {
+        id: 'rx-' + Date.now() + Math.random().toString(36).slice(2, 6),
+        name: meta.name,
+        size: meta.size,
+        type: meta.mime,
+        category: detectFileCategory(meta.mime, meta.name),
+        blob,
+        url,
+        speed: avgSpeed,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      state.receivedFiles.unshift(record);
+      state.incomingMeta = null;
+      state.incomingBuffers = [];
+      state.incomingBytes = 0;
+
+      document.getElementById('active-transfer-card').classList.add('hidden');
+      renderReceivedFiles();
+      playNotificationTone();
+      showToast(`Diterima: ${record.name} (${avgSpeed})`, 'success');
+
+      if (document.getElementById('auto-download-toggle').checked) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = record.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+
+    function updateProgressMonitor({ direction, name, sentBytes, totalBytes, speedBps, index, total }) {
+      const card = document.getElementById('active-transfer-card');
+      card.classList.remove('hidden');
+
+      const percent = totalBytes > 0 ? Math.min(100, Math.round((sentBytes / totalBytes) * 100)) : 100;
+      const remain = Math.max(totalBytes - sentBytes, 0);
+      const eta = speedBps > 0 ? Math.ceil(remain / speedBps) : 0;
+
+      document.getElementById('transfer-direction-title').textContent = direction;
+      document.getElementById('active-file-name').textContent = name;
+      document.getElementById('active-file-percent').textContent = `${percent}%`;
+      document.getElementById('active-progress-bar').style.width = `${percent}%`;
+      document.getElementById('active-bytes-status').textContent = `${formatBytes(sentBytes)} / ${formatBytes(totalBytes)}`;
+      document.getElementById('batch-counter-status').textContent = `File ${index} dari ${total}`;
+      document.getElementById('transfer-speed').textContent = `${formatBytes(speedBps)}/s`;
+      document.getElementById('transfer-eta').textContent = eta > 0 ? `Sisa: ${eta} dtk` : 'Selesai';
+    }
+
+    /**
+     * ============================================================================
+     * PENGELOLAAN FILE DITERIMA, PRATINJAU & ZIP
+     * ============================================================================
+     */
+    function filterReceivedCategory(cat) {
+      state.receivedFilter = cat;
+      document.querySelectorAll('.rcat-pill').forEach(btn => {
+        btn.className = btn.dataset.rcat === cat
+          ? 'rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white shrink-0'
+          : 'rcat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0';
+      });
+      renderReceivedFiles();
+    }
+
+    function renderReceivedFiles() {
+      const list = document.getElementById('received-files-list');
+      const badge = document.getElementById('received-count-badge');
+      const zipBtn = document.getElementById('btn-download-zip');
+
+      badge.textContent = state.receivedFiles.length;
+      if (state.receivedFiles.length > 1) zipBtn.classList.remove('hidden');
+      else zipBtn.classList.add('hidden');
+
+      const filtered = state.receivedFilter === 'all'
+        ? state.receivedFiles
+        : state.receivedFiles.filter(f => f.category === state.receivedFilter);
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-10 px-4 border border-dashed border-slate-800 rounded-2xl">
+            <p class="text-xs sm:text-sm text-slate-400 font-medium">Belum ada file pada kategori ini</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => {
+        const canPreview = item.type.startsWith('image/') || item.type.startsWith('video/') || item.type.startsWith('audio/') || item.type.startsWith('text/') || item.type === 'application/pdf';
+        const thumb = item.type.startsWith('image/')
+          ? `<img src="${item.url}" class="w-11 h-11 rounded-xl object-cover border border-slate-700 shrink-0" />`
+          : `<div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xs font-extrabold text-emerald-400 uppercase shrink-0">${item.name.split('.').pop().slice(0, 4)}</div>`;
+
+        return `
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 bg-slateDark-950 border border-slate-800 rounded-2xl p-3 hover:border-slate-700 transition">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              ${thumb}
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(item.name)}</p>
+                <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                  <span>${formatBytes(item.size)}</span>
+                  <span>•</span>
+                  <span class="text-cyan-400 font-mono">${item.speed}</span>
+                  <span>•</span>
+                  <span>${item.time}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+              ${canPreview ? `<button onclick="openPreviewModal('${item.id}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-700 transition">Lihat</button>` : ''}
+              <a href="${item.url}" download="${escapeHtml(item.name)}" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white transition shadow">
+                Simpan
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPreviewModal(id) {
+      const item = state.receivedFiles.find(f => f.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('preview-modal');
+      const title = document.getElementById('preview-modal-title');
+      const body = document.getElementById('preview-modal-body');
+      const dlBtn = document.getElementById('preview-download-btn');
+
+      title.textContent = item.name;
+      dlBtn.href = item.url;
+      dlBtn.download = item.name;
+      body.innerHTML = '';
+
+      if (item.type.startsWith('image/')) {
+        body.innerHTML = `<img src="${item.url}" class="max-h-[58vh] rounded-xl object-contain" />`;
+      } else if (item.type.startsWith('video/')) {
+        body.innerHTML = `<video src="${item.url}" controls autoplay class="max-h-[58vh] w-full rounded-xl"></video>`;
+      } else if (item.type.startsWith('audio/')) {
+        body.innerHTML = `<audio src="${item.url}" controls autoplay class="w-full my-6"></audio>`;
+      } else if (item.type === 'application/pdf') {
+        body.innerHTML = `<iframe src="${item.url}" class="w-full h-[58vh] rounded-xl border-0"></iframe>`;
+      } else if (item.type.startsWith('text/')) {
+        item.blob.text().then(txt => {
+          body.innerHTML = `<pre class="text-xs font-mono text-slate-200 whitespace-pre-wrap w-full p-2">${escapeHtml(txt.slice(0, 15000))}</pre>`;
+        });
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closePreviewModal() {
+      document.getElementById('preview-modal-body').innerHTML = '';
+      document.getElementById('preview-modal').classList.add('hidden');
+    }
+
+    async function downloadAllAsZip() {
+      if (typeof JSZip === 'undefined' || state.receivedFiles.length === 0) return;
+      showToast('Mengemas semua file menjadi ZIP...', 'info');
+      const zip = new JSZip();
+      state.receivedFiles.forEach(f => zip.file(f.name, f.blob));
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ShareWeb_Files_${Date.now()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    /**
+     * ============================================================================
+     * PESAN & CLIPBOARD INSTAN
+     * ============================================================================
+     */
+    function sendQuickText(e) {
+      e.preventDefault();
+      const input = document.getElementById('quick-text-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (!state.activeTransport) {
+        if (state.discoveredPeers.size === 1) {
+          const [onlyPeer] = state.discoveredPeers.values();
+          setActiveConnection('local', onlyPeer.name, onlyPeer.id);
+        } else {
+          showToast('Pilih perangkat di Radar atau hubungkan QR terlebih dahulu.', 'warning');
+          return;
+        }
+      }
+
+      sendControlPacket({
+        type: 'chat',
+        sender: state.localDevice.name,
+        text
+      });
+
+      appendChatMessage('Anda', text, true);
+      input.value = '';
+    }
+
+    async function pasteAndSendClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+          showToast('Clipboard teks kosong.', 'warning');
+          return;
+        }
+        document.getElementById('quick-text-input').value = text.trim();
+        sendQuickText(new Event('submit'));
+      } catch (e) {
+        showToast('Gunakan Ctrl+V pada kotak pesan untuk menempel.', 'info');
+      }
+    }
+
+    function appendChatMessage(sender, text, isSelf) {
+      const box = document.getElementById('chat-messages');
+      if (box.querySelector('p.italic')) box.innerHTML = '';
+
+      const row = document.createElement('div');
+      row.className = `flex flex-col ${isSelf ? 'items-end' : 'items-start'}`;
+
+      const isUrl = /^https?:\/\/\S+$/i.test(text);
+      const safeText = escapeHtml(text);
+      const contentHtml = isUrl
+        ? `<a href="${safeText}" target="_blank" rel="noopener" class="underline text-cyan-300 break-all">${safeText}</a>`
+        : `<span class="break-words">${safeText}</span>`;
+
+      row.innerHTML = `
+        <span class="text-[10px] text-slate-500 mb-0.5">${escapeHtml(sender)}</span>
+        <div class="px-3 py-1.5 rounded-xl max-w-[85%] ${isSelf ? 'bg-brand-600 text-white' : 'bg-slate-800 text-slate-200 border border-slate-700'}">
+          ${contentHtml}
+        </div>
+      `;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /**
+     * ============================================================================
+     * PEMINDAI QR UNIVERSAL (BARCODE DETECTOR + JSQR CANVAS FALLBACK)
+     * ============================================================================
+     */
+    async function openQRScanner(targetInputId) {
+      state.qrTargetInputId = targetInputId;
+      const modal = document.getElementById('qr-scanner-modal');
+      const video = document.getElementById('qr-video');
+      const canvas = document.getElementById('qr-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      modal.classList.remove('hidden');
+
+      try {
+        state.qrStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' }
+        });
+        video.srcObject = state.qrStream;
+        await video.play();
+
+        const detector = ('BarcodeDetector' in window)
+          ? new BarcodeDetector({ formats: ['qr_code'] })
+          : null;
+
+        const scanFrame = async () => {
+          if (!state.qrStream) return;
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            let detectedValue = null;
+
+            if (detector) {
+              try {
+                const codes = await detector.detect(video);
+                if (codes.length > 0) detectedValue = codes[0].rawValue;
+              } catch (e) {}
+            }
+
+            if (!detectedValue && typeof jsQR !== 'undefined') {
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const qr = jsQR(imgData.data, imgData.width, imgData.height);
+              if (qr && qr.data) detectedValue = qr.data;
+            }
+
+            if (detectedValue) {
+              const targetEl = document.getElementById(state.qrTargetInputId);
+              if (targetEl) targetEl.value = detectedValue;
+              closeQRScanner();
+              showToast('QR berhasil dipindai!', 'success');
+
+              if (state.qrTargetInputId === 'guest-offer-input') {
+                await handleGuestTokenInput();
+              } else if (state.qrTargetInputId === 'answer-code-input') {
+                await acceptHostAnswerToken(detectedValue);
+              }
+              return;
+            }
+          }
+          state.qrAnimFrame = requestAnimationFrame(scanFrame);
+        };
+
+        state.qrAnimFrame = requestAnimationFrame(scanFrame);
+      } catch (err) {
+        closeQRScanner();
+        showToast('Kamera tidak tersedia atau izin ditolak.', 'warning');
+      }
+    }
+
+    function closeQRScanner() {
+      if (state.qrAnimFrame) {
+        cancelAnimationFrame(state.qrAnimFrame);
+        state.qrAnimFrame = null;
+      }
+      if (state.qrStream) {
+        state.qrStream.getTracks().forEach(t => t.stop());
+        state.qrStream = null;
+      }
+      document.getElementById('qr-scanner-modal').classList.add('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * UTILITAS UMUM, NOTIFIKASI SUARA & CLIPBOARD
+     * ============================================================================
+     */
+    function playNotificationTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12); // A5
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.26);
+      } catch (e) {}
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-800/95 border-brand-500/50 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      toast.className = `pointer-events-auto border px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-medium backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    async function copyRawString(text, label) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(String(text));
+        } else {
+          const temp = document.createElement('textarea');
+          temp.value = String(text);
+          temp.setAttribute('readonly', '');
+          temp.style.position = 'fixed'; temp.style.opacity = '0';
+          document.body.appendChild(temp); temp.select();
+          const ok = document.execCommand('copy');
+          temp.remove();
+          if (!ok) throw new Error('Clipboard tidak tersedia');
+        }
+        showToast(`${label} berhasil disalin!`, 'success');
+      } catch (e) {
+        showToast('Gagal menyalin. Silakan pilih dan salin teks secara manual.', 'warning');
+      }
+    }
+
+    function copyInputText(elementId, label) {
+      const el = document.getElementById(elementId);
+      if (el && el.value) copyRawString(el.value, label);
+    }
+
+    function openNewTabHelper() {
+      window.open(window.location.href.split('#')[0], '_blank');
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
