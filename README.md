@@ -1,33 +1,35 @@
-# ShareWeb — Tahap 1 (PWA shell)
+# ShareWeb — Sinkronisasi PWA Tahap 1.5
 
-Tahap pertama menyiapkan frontend ShareWeb agar dapat dipublikasikan melalui GitHub Pages dan ditambahkan ke Home Screen iPad/iPhone/Android.
+Paket ini menyamakan struktur file PWA ShareWeb untuk GitHub Pages.
 
-## Isi folder
-- `index.html` — antarmuka ShareWeb saat ini.
-- `manifest.webmanifest` — metadata PWA.
-- `sw.js` — service worker untuk cache shell aplikasi.
-- `icons/` — ikon aplikasi.
+## Struktur wajib di root repository
 
-## Publikasi melalui iPad
-1. Ekstrak `ShareWeb_Tahap1_GitHubPages.zip` di aplikasi Files.
-2. Buka repositori GitHub melalui Safari.
-3. Masuk ke folder root repositori, pilih **Add file → Upload files**.
-4. Unggah `index.html`, `manifest.webmanifest`, `sw.js`, dan folder `icons` beserta isinya. Jika pemilih file iPad tidak mendukung pemilihan folder, buat folder `icons` di GitHub lalu unggah file ikon ke dalamnya.
-5. Pilih **Commit changes**.
-6. Buka **Settings → Pages**, pilih branch `main` dan folder `/ (root)`, lalu simpan.
-7. Buka URL GitHub Pages setelah proses deployment selesai.
+- `index.html`
+- `manifest.webmanifest`
+- `sw.js`
+- `icons/icon-192.png`
+- `icons/icon-512.png`
+- `icons/apple-touch-icon.png`
 
-## Pasang di iPad
-1. Buka URL ShareWeb di Safari (bukan browser in-app).
-2. Tekan tombol Share.
-3. Pilih **Add to Home Screen**.
-4. Buka ShareWeb dari ikon di Home Screen.
+Jangan mengunggah folder `shareweb_v1` sebagai subfolder. Unggah ISI paket ini ke root repository `Sharing`.
 
-## Status tahap ini
-Tahap 1 menyiapkan shell PWA dan pemasangan. Fitur transfer lintas internet belum dianggap selesai: versi saat ini masih menggunakan mekanisme koneksi P2P/pertukaran sinyal yang sudah ada. Tahap 2 akan mengganti mekanisme tersebut dengan signaling backend publik, lalu tahap berikutnya menambahkan konfigurasi TURN/relay dan pengujian lintas perangkat.
+## Cara memperbarui dari iPad
 
-## Catatan kompatibilitas
-- HTTPS diperlukan untuk service worker, kamera, dan sejumlah API browser.
-- iOS/iPadOS memiliki aturan pemilihan file, unduhan, kamera, dan proses latar belakang yang berbeda dari Android/desktop.
-- Transfer WebRTC memerlukan halaman tetap aktif; Safari dapat membatasi aktivitas ketika tab berada di latar belakang.
-- Cache PWA hanya menyimpan shell aplikasi; transfer file tetap memerlukan jaringan.
+1. Ekstrak ZIP di aplikasi Files.
+2. Buka `github.com/zamwellproject/Sharing` melalui Safari.
+3. Pilih **Add file → Upload files**.
+4. Unggah `index.html`, `manifest.webmanifest`, `sw.js`, dan folder `icons` beserta isinya ke root repository.
+5. Commit perubahan pada branch `main`.
+6. Tunggu GitHub Pages selesai memperbarui website.
+7. Di Safari, buka ulang `https://zamwellproject.github.io/Sharing/`. Jika masih melihat versi lama, tutup tab ShareWeb lalu buka kembali; bila perlu hapus aplikasi Home Screen lama dan tambahkan ulang setelah situs diperbarui.
+
+## Perubahan di paket 1.5
+
+- Semua referensi ikon menggunakan folder `./icons/`.
+- Cache service worker dinaikkan ke `shareweb-shell-v2`.
+- Aktivasi service worker hanya membersihkan cache milik ShareWeb, bukan cache proyek lain pada origin GitHub Pages.
+- Metadata PWA dan ikon Apple tetap dipertahankan.
+
+## Status
+
+Ini adalah sinkronisasi dan perbaikan fondasi PWA. Ini BELUM mengaktifkan koneksi otomatis lintas internet. Signaling publik dan TURN relay masih menjadi pekerjaan Tahap 2/3.
