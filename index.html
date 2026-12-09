@@ -75,6 +75,21 @@
     body { -webkit-tap-highlight-color: transparent; }
     button, input, a { touch-action: manipulation; }
     img, video, canvas { max-width: 100%; }
+
+    /* ShareWeb Epic Celebration */
+    @keyframes sw-celebrate-pop { 0% { opacity:0; transform:translateY(18px) scale(.82); } 14%,82% { opacity:1; transform:translateY(0) scale(1); } 100% { opacity:0; transform:translateY(-10px) scale(.98); } }
+    @keyframes sw-celebrate-spin { from { transform:rotate(0deg) scale(.3); opacity:0; } 15% { opacity:1; } to { transform:rotate(260deg) scale(1.15); opacity:0; } }
+    @keyframes sw-celebrate-fall { 0% { transform:translate3d(0,-8vh,0) rotate(0); opacity:0; } 12% { opacity:1; } 100% { transform:translate3d(var(--drift),105vh,0) rotate(var(--spin)); opacity:0; } }
+    #sw-celebration { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:24px; pointer-events:none; background:radial-gradient(circle at center,rgba(15,23,42,.55),rgba(2,6,23,.18) 55%,transparent 78%); }
+    #sw-celebration.hidden { display:none; }
+    #sw-celebration-card { width:min(92vw,440px); padding:26px 22px; text-align:center; border:1px solid rgba(255,255,255,.24); border-radius:28px; background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.94)); box-shadow:0 24px 90px rgba(0,0,0,.55),0 0 55px var(--sw-glow,rgba(59,130,246,.25)); animation:sw-celebrate-pop 3.6s cubic-bezier(.16,1,.3,1) both; }
+    #sw-celebration-icon { font-size:58px; line-height:1.2; filter:drop-shadow(0 0 18px var(--sw-glow,rgba(59,130,246,.5))); }
+    #sw-celebration-title { margin-top:10px; font-size:clamp(22px,5vw,30px); font-weight:900; letter-spacing:-.04em; color:white; }
+    #sw-celebration-name { margin:8px auto 0; max-width:100%; overflow-wrap:anywhere; color:#cbd5e1; font-size:13px; }
+    .sw-celebrate-particle { position:fixed; top:-5vh; left:var(--x); width:var(--size); height:var(--size); border-radius:var(--shape,50%); background:var(--particle); box-shadow:0 0 12px var(--particle); animation:sw-celebrate-fall var(--duration) linear var(--delay) both; }
+    .sw-celebrate-spark { position:fixed; left:var(--x); top:var(--y); color:var(--particle); font-size:var(--size); animation:sw-celebrate-spin 1.8s ease-out var(--delay) both; }
+    @media (prefers-reduced-motion: reduce) { #sw-celebration-card { animation:none; } .sw-celebrate-particle,.sw-celebrate-spark { display:none; } }
+
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
@@ -108,6 +123,13 @@
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="sw-celebration" class="hidden" aria-live="polite">
+    <div id="sw-celebration-card">
+      <div id="sw-celebration-icon">✨</div>
+      <div id="sw-celebration-title">FILE BERHASIL DITERIMA!</div>
+      <div id="sw-celebration-name"></div>
+    </div>
+  </div>
 
   <!-- NAVBAR -->
   <header class="sticky top-0 z-30 bg-slateDark-900/90 backdrop-blur-md border-b border-slate-800/80">
@@ -1264,6 +1286,56 @@
       return 'doc';
     }
 
+    function showEpicCelebration(detail = {}) {
+      const overlay = document.getElementById('sw-celebration');
+      const card = document.getElementById('sw-celebration-card');
+      if (!overlay || !card) return;
+      const themes = {
+        image: { icon:'💎', title:'CRYSTAL BURST!', glow:'rgba(56,189,248,.55)', colors:['#38bdf8','#67e8f9','#a5f3fc','#818cf8','#ffffff'] },
+        video: { icon:'🎬', title:'CINEMA ENERGY!', glow:'rgba(168,85,247,.55)', colors:['#a855f7','#c084fc','#f0abfc','#818cf8','#ffffff'] },
+        audio: { icon:'🎵', title:'SOUNDWAVE VICTORY!', glow:'rgba(34,211,238,.55)', colors:['#22d3ee','#2dd4bf','#a3e635','#facc15','#ffffff'] },
+        doc: { icon:'📜', title:'GOLDEN PRESTIGE!', glow:'rgba(251,191,36,.55)', colors:['#fbbf24','#fde68a','#f59e0b','#fff7ae','#ffffff'] },
+        other: { icon:'🌈', title:'RAINBOW VICTORY!', glow:'rgba(244,114,182,.55)', colors:['#fb7185','#f472b6','#c084fc','#60a5fa','#34d399'] }
+      };
+      const category = themes[detail.category] ? detail.category : 'other';
+      const theme = themes[category];
+      document.getElementById('sw-celebration-icon').textContent = theme.icon;
+      document.getElementById('sw-celebration-title').textContent = theme.title;
+      document.getElementById('sw-celebration-name').textContent = detail.name || 'File berhasil diterima di ShareWeb';
+      card.style.setProperty('--sw-glow', theme.glow);
+      overlay.classList.remove('hidden');
+      overlay.querySelectorAll('.sw-celebrate-particle,.sw-celebrate-spark').forEach(node => node.remove());
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (let i=0;i<34;i++) {
+          const p=document.createElement('span');
+          p.className='sw-celebrate-particle';
+          p.style.setProperty('--x', (Math.random()*100)+'vw');
+          p.style.setProperty('--size',(4+Math.random()*7)+'px');
+          p.style.setProperty('--particle',theme.colors[i%theme.colors.length]);
+          p.style.setProperty('--duration',(2.1+Math.random()*1.8)+'s');
+          p.style.setProperty('--delay',(Math.random()*.45)+'s');
+          p.style.setProperty('--drift',((Math.random()-.5)*150)+'px');
+          p.style.setProperty('--spin',((Math.random()-.5)*900)+'deg');
+          p.style.setProperty('--shape',i%3===0?'2px':'50%');
+          overlay.appendChild(p);
+        }
+        for (let i=0;i<12;i++) {
+          const p=document.createElement('span');
+          p.className='sw-celebrate-spark';
+          p.textContent='✦';
+          p.style.setProperty('--x',(5+Math.random()*90)+'vw');
+          p.style.setProperty('--y',(8+Math.random()*78)+'vh');
+          p.style.setProperty('--size',(12+Math.random()*18)+'px');
+          p.style.setProperty('--particle',theme.colors[i%theme.colors.length]);
+          p.style.setProperty('--delay',(Math.random()*.35)+'s');
+          overlay.appendChild(p);
+        }
+      }
+      clearTimeout(showEpicCelebration.timer);
+      showEpicCelebration.timer=setTimeout(()=>overlay.classList.add('hidden'),3800);
+    }
+    document.addEventListener('shareweb:celebration', event => showEpicCelebration(event.detail || {}));
+
     function removeQueueItem(id) {
       const idx = state.fileQueue.findIndex(i => i.id === id);
       if (idx !== -1) {
@@ -1524,6 +1596,13 @@
       };
 
       state.receivedFiles.unshift(record);
+      // Publikasikan satu event setelah ukuran byte tervalidasi; kedua perangkat mendengarkan event yang sama.
+      if (window.ShareWebFirebase?.publishCelebration) {
+        window.ShareWebFirebase.publishCelebration({ name: record.name, category: record.category, size: record.size })
+          .catch(error => { console.warn('Celebration sync failed:', error); showEpicCelebration({ name: record.name, category: record.category }); });
+      } else {
+        showEpicCelebration({ name: record.name, category: record.category });
+      }
       state.incomingMeta = null;
       state.incomingBuffers = [];
       state.incomingBytes = 0;
